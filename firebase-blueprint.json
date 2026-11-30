@@ -1,0 +1,280 @@
+{
+  "entities": {
+    "CallerEntry": {
+      "title": "CallerEntry",
+      "description": "Community and verified caller identification record indexed by normalized phone digits.",
+      "type": "object",
+      "properties": {
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[+0-9\\- ]{6,24}$"
+        },
+        "primaryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["aman", "bisnis", "kurir", "telemarketing", "spam", "penipuan"]
+        },
+        "spamScore": {
+          "type": "integer"
+        },
+        "reportCount": {
+          "type": "integer"
+        },
+        "tags": {
+          "type": "array"
+        },
+        "carrier": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "isVerified": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "phoneNumber",
+        "primaryName",
+        "category",
+        "spamScore",
+        "reportCount",
+        "tags",
+        "carrier",
+        "region",
+        "isVerified",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user settings, auto-block preferences, and zero-knowledge encryption vault metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "autoBlockThreshold": {
+          "type": "integer"
+        },
+        "autoBlockCategories": {
+          "type": "array"
+        },
+        "privacyHideMyNumber": {
+          "type": "boolean"
+        },
+        "privacyMaskLogs": {
+          "type": "boolean"
+        },
+        "pushIntervalMinutes": {
+          "type": "integer"
+        },
+        "vaultSalt": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "vaultVerifier": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "autoBlockThreshold",
+        "autoBlockCategories",
+        "privacyHideMyNumber",
+        "privacyMaskLogs",
+        "pushIntervalMinutes",
+        "vaultSalt",
+        "vaultVerifier",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlockedNumber": {
+      "title": "BlockedNumber",
+      "description": "User-owned blocked phone number with client-side AES-256-GCM encrypted private note.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "encryptedNote": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "autoBlocked": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "phoneNumber",
+        "label",
+        "reason",
+        "encryptedNote",
+        "autoBlocked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CallLog": {
+      "title": "CallLog",
+      "description": "Screened incoming call event owned by the user with optional encrypted note.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24
+        },
+        "callerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "enum": ["allowed", "warned", "blocked"]
+        },
+        "spamScore": {
+          "type": "integer"
+        },
+        "encryptedNote": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "phoneNumber",
+        "callerName",
+        "action",
+        "spamScore",
+        "encryptedNote",
+        "createdAt"
+      ]
+    },
+    "DatabaseUpdate": {
+      "title": "DatabaseUpdate",
+      "description": "Periodic spam signature database release metadata for push notifications.",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "newSpamCount": {
+          "type": "integer"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["version", "summary", "newSpamCount", "publishedAt"]
+    }
+  },
+  "firestore": {
+    "/callerDirectory/{numberId}": {
+      "schema": { "$ref": "#/entities/CallerEntry" },
+      "description": "Normalized phone number identification & spam reputation records."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User-owned cloud sync preferences and vault encryption metadata."
+    },
+    "/users/{userId}/blockedNumbers/{blockId}": {
+      "schema": { "$ref": "#/entities/BlockedNumber" },
+      "description": "User-owned blocked numbers synced across devices."
+    },
+    "/users/{userId}/callLogs/{logId}": {
+      "schema": { "$ref": "#/entities/CallLog" },
+      "description": "User-owned call screening history."
+    },
+    "/databaseUpdates/{updateId}": {
+      "schema": { "$ref": "#/entities/DatabaseUpdate" },
+      "description": "Periodic spam signature release metadata."
+    }
+  }
+}

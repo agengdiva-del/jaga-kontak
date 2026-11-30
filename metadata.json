@@ -1,0 +1,6 @@
+{
+  "name": "JagaKontak",
+  "description": "Identifikasi nomor telepon tidak dikenal, blokir panggilan spam otomatis, pencarian nama real-time, enkripsi privasi AES-256-GCM, notifikasi pembaruan database, sinkronisasi cloud, dan mode offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

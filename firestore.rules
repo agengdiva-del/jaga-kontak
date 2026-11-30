@@ -1,0 +1,297 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'aluncell@gmail.com'
+      );
+    }
+
+    // =========================================================================
+    // Entity Validation Helpers (Anti-Update-Gap)
+    // =========================================================================
+    function isValidCallerCategory(cat) {
+      return cat in ['aman', 'bisnis', 'kurir', 'telemarketing', 'spam', 'penipuan'];
+    }
+
+    function isValidCallerEntry(data) {
+      return data.keys().hasAll([
+          'phoneNumber', 'primaryName', 'category', 'spamScore',
+          'reportCount', 'tags', 'carrier', 'region',
+          'isVerified', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'phoneNumber', 'primaryName', 'category', 'spamScore',
+          'reportCount', 'tags', 'carrier', 'region',
+          'isVerified', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.phoneNumber is string && data.phoneNumber.size() >= 6 && data.phoneNumber.size() <= 24
+        && data.primaryName is string && data.primaryName.size() >= 1 && data.primaryName.size() <= 120
+        && data.category is string && isValidCallerCategory(data.category)
+        && data.spamScore is int && data.spamScore >= 0 && data.spamScore <= 100
+        && data.reportCount is int && data.reportCount >= 0 && data.reportCount <= 10000000
+        && data.tags is list && data.tags.size() >= 1 && data.tags.size() <= 10
+        && data.tags[0] is string && data.tags[0].size() >= 1 && data.tags[0].size() <= 60
+        && data.carrier is string && data.carrier.size() >= 1 && data.carrier.size() <= 60
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.isVerified is bool
+        && data.updatedBy is string && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'autoBlockThreshold',
+          'autoBlockCategories', 'privacyHideMyNumber', 'privacyMaskLogs',
+          'pushIntervalMinutes', 'vaultSalt', 'vaultVerifier',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'autoBlockThreshold',
+          'autoBlockCategories', 'privacyHideMyNumber', 'privacyMaskLogs',
+          'pushIntervalMinutes', 'vaultSalt', 'vaultVerifier',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.autoBlockThreshold is int && data.autoBlockThreshold >= 10 && data.autoBlockThreshold <= 100
+        && data.autoBlockCategories is list && data.autoBlockCategories.size() <= 10
+        && (data.autoBlockCategories.size() == 0 || data.autoBlockCategories[0] is string)
+        && data.privacyHideMyNumber is bool
+        && data.privacyMaskLogs is bool
+        && data.pushIntervalMinutes is int && data.pushIntervalMinutes >= 5 && data.pushIntervalMinutes <= 1440
+        && data.vaultSalt is string && data.vaultSalt.size() <= 128
+        && data.vaultVerifier is string && data.vaultVerifier.size() <= 512
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlockedNumber(data) {
+      return data.keys().hasAll([
+          'ownerId', 'phoneNumber', 'label', 'reason',
+          'encryptedNote', 'autoBlocked', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'phoneNumber', 'label', 'reason',
+          'encryptedNote', 'autoBlocked', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.phoneNumber is string && data.phoneNumber.size() >= 5 && data.phoneNumber.size() <= 24
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 60
+        && data.encryptedNote is string && data.encryptedNote.size() <= 2048
+        && data.autoBlocked is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCallLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'phoneNumber', 'callerName', 'action',
+          'spamScore', 'encryptedNote', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'phoneNumber', 'callerName', 'action',
+          'spamScore', 'encryptedNote', 'createdAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.phoneNumber is string && data.phoneNumber.size() >= 5 && data.phoneNumber.size() <= 24
+        && data.callerName is string && data.callerName.size() >= 1 && data.callerName.size() <= 120
+        && data.action in ['allowed', 'warned', 'blocked']
+        && data.spamScore is int && data.spamScore >= 0 && data.spamScore <= 100
+        && data.encryptedNote is string && data.encryptedNote.size() <= 2048
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDatabaseUpdate(data) {
+      return data.keys().hasAll(['version', 'summary', 'newSpamCount', 'publishedAt'])
+        && data.keys().hasOnly(['version', 'summary', 'newSpamCount', 'publishedAt'])
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.newSpamCount is int && data.newSpamCount >= 0 && data.newSpamCount <= 1000000
+        && data.publishedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Match Rules
+    // =========================================================================
+
+    // Test connection path for SDK startup check
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admin lookup
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) && isValidId(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    // Community & Verified Caller Directory
+    match /callerDirectory/{numberId} {
+      allow get: if isSignedIn() && isValidId(numberId);
+      allow list: if isSignedIn() && request.query.limit <= 100 && resource.data.phoneNumber is string;
+
+      allow create: if isVerifiedUser()
+        && isValidId(numberId)
+        && isValidCallerEntry(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().isVerified == false);
+
+      allow update: if isVerifiedUser()
+        && isValidId(numberId)
+        && isValidCallerEntry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().phoneNumber == existing().phoneNumber
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && (
+          isAdmin() ||
+          (
+            incoming().isVerified == existing().isVerified &&
+            incoming().carrier == existing().carrier &&
+            incoming().region == existing().region &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'primaryName', 'category', 'spamScore', 'reportCount',
+              'tags', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(numberId);
+    }
+
+    // User Profile & Encrypted Vault Sync (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'autoBlockThreshold', 'autoBlockCategories',
+          'privacyHideMyNumber', 'privacyMaskLogs', 'pushIntervalMinutes',
+          'vaultSalt', 'vaultVerifier', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Subcollection: Blocked Numbers (Master Gate on parent /users/{userId})
+      match /blockedNumbers/{blockId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(blockId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(blockId)
+          && isValidBlockedNumber(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(blockId)
+          && isValidBlockedNumber(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().phoneNumber == existing().phoneNumber
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'label', 'reason', 'encryptedNote', 'autoBlocked', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(blockId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      // Subcollection: Call Screening Logs (Master Gate on parent /users/{userId})
+      match /callLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidCallLog(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+
+    // Periodic Database Update Feeds
+    match /databaseUpdates/{updateId} {
+      allow get: if isSignedIn() && isValidId(updateId);
+      allow list: if isSignedIn() && request.query.limit <= 20 && resource.data.version is string;
+      allow create, update: if isAdmin() && isValidId(updateId) && isValidDatabaseUpdate(incoming());
+      allow delete: if isAdmin() && isValidId(updateId);
+    }
+  }
+}
